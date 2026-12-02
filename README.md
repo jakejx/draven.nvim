@@ -310,7 +310,7 @@ require("draven").setup({
   },
 
   ui = {
-    panel = { width = 38, position = "left" },
+    panel = { width = 38, position = "left", diffstat = "count" }, -- or "bar", false
     signs = { reviewed = "✓", unread = "○", partial = "◐", ignored = "⊘", hunk = "╎" },
     fold_unchanged = true,
     fold_context = 6,

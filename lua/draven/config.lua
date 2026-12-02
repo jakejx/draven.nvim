@@ -12,6 +12,8 @@ local M = {}
 ---@class draven.PanelConfig
 ---@field width integer
 ---@field position "left"|"right"
+---@field icons boolean
+---@field diffstat "bar"|"count"|false
 
 ---@class draven.FindingUiConfig
 ---@field max_width integer
@@ -101,6 +103,10 @@ local defaults = {
 			-- Uses nvim-web-devicons when it is installed, and reads fine
 			-- without it.
 			icons = true,
+			-- How big each file's change is: "count" spells out
+			-- +added -removed, "bar" is a five-cell size gauge (log scale,
+			-- split added/removed), false hides it.
+			diffstat = "count",
 		},
 
 		signs = {

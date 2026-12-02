@@ -330,7 +330,10 @@ Defaults shown. Pass any subset to `require("draven").setup()`. >lua
 	  },
 
 	  ui = {
-	    panel = { width = 38, position = "left" },
+	    panel = {
+	      width = 38, position = "left", icons = true,
+	      diffstat = "count",   -- size per file: "count", "bar", or false
+	    },
 	    signs = {
 	      reviewed = "✓", unread = "○", partial = "◐",
 	      stale = "↻", ignored = "⊘", hunk = "╎",
@@ -391,6 +394,9 @@ like the rest of your editor. All links are `default`, so your own
 	DravenPanelDir		Directory
 	DravenPanelFile		Normal
 	DravenPanelCount	Comment
+	DravenPanelStatAdd	Added
+	DravenPanelStatDelete	Removed
+	DravenPanelStatEmpty	NonText
 	DravenPanelReviewed	DiagnosticOk
 	DravenPanelPartial	DiagnosticInfo
 	DravenPanelStale	DiagnosticWarn

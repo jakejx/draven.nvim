@@ -36,6 +36,71 @@ local function progress_bar(done, total, cells)
 	return string.rep("▰", filled) .. string.rep("▱", cells - filled)
 end
 
+---Line counts at which the size bar gains a cell. Logarithmic, so a one-line
+---tweak, a new function and a rewritten module each look different, and one
+---huge file cannot flatten every other bar to nothing.
+local SIZE_STEPS = { 1, 10, 50, 200, 1000 }
+
+---The file's size as highlighted segments, or nothing for a file with no
+---line changes to measure.
+---@param file draven.File
+---@return { text: string, group: string }[]
+local function diffstat(file)
+	local mode = config.options.ui.panel.diffstat
+	local added, removed = file.added or 0, file.removed or 0
+	local total = added + removed
+
+	if not mode or total == 0 then
+		return {}
+	end
+
+	if mode == "count" then
+		local out = {}
+		if added > 0 then
+			out[#out + 1] = { text = "+" .. added, group = "DravenPanelStatAdd" }
+		end
+		if removed > 0 then
+			if #out > 0 then
+				out[#out + 1] = { text = " ", group = "DravenPanelCount" }
+			end
+			out[#out + 1] = { text = "-" .. removed, group = "DravenPanelStatDelete" }
+		end
+		return out
+	end
+
+	local filled = 0
+	for _, step in ipairs(SIZE_STEPS) do
+		if total >= step then
+			filled = filled + 1
+		end
+	end
+
+	-- Split the filled cells by what kind of change they are, keeping at
+	-- least one cell for each side that exists when there is room for both.
+	local plus = math.floor(filled * added / total + 0.5)
+	if added > 0 and plus == 0 then
+		plus = 1
+	end
+	if removed > 0 and plus == filled and filled > 1 then
+		plus = filled - 1
+	end
+	local minus = filled - plus
+
+	local glyph, empty = "■", "·"
+	local out = {}
+	if plus > 0 then
+		out[#out + 1] = { text = string.rep(glyph, plus), group = "DravenPanelStatAdd" }
+	end
+	if minus > 0 then
+		out[#out + 1] = { text = string.rep(glyph, minus), group = "DravenPanelStatDelete" }
+	end
+	if filled < #SIZE_STEPS then
+		out[#out + 1] =
+			{ text = string.rep(empty, #SIZE_STEPS - filled), group = "DravenPanelStatEmpty" }
+	end
+	return out
+end
+
 M.ns = vim.api.nvim_create_namespace("draven.panel")
 
 ---@class draven.PanelEntry
@@ -237,7 +302,26 @@ function Panel:render(session, active_path)
 
 			local _, unresolved = session:finding_counts(file.path)
 			local flag = unresolved > 0 and ("!%d "):format(unresolved) or ""
-			count = flag .. count
+
+			-- Everything right of the name, as highlighted segments.
+			local right = {}
+			if #flag > 0 then
+				right[#right + 1] = { text = flag, group = "DravenFindingBlocking" }
+			end
+			local stat = diffstat(file)
+			for _, seg in ipairs(stat) do
+				right[#right + 1] = seg
+			end
+			if #stat > 0 then
+				right[#right + 1] = { text = " ", group = "DravenPanelCount" }
+			end
+			right[#right + 1] = { text = count, group = "DravenPanelCount" }
+
+			local right_text = ""
+			for _, seg in ipairs(right) do
+				right_text = right_text .. seg.text
+			end
+			local right_w = vim.fn.strdisplaywidth(right_text)
 
 			local guide = last_in_dir[dir] == index and " └ " or " │ "
 			local icon, icon_hl = icon_for(file.path)
@@ -246,14 +330,11 @@ function Panel:render(session, active_path)
 			local prefix = ("%s%s %s"):format(guide, glyph, icon_cell)
 			local prefix_w = vim.fn.strdisplaywidth(prefix)
 
-			local budget = width - prefix_w - vim.fn.strdisplaywidth(count) - 2
+			local budget = width - prefix_w - right_w - 2
 			name = fit(name, math.max(6, budget))
 
-			local pad = math.max(
-				1,
-				width - prefix_w - vim.fn.strdisplaywidth(name) - vim.fn.strdisplaywidth(count) - 1
-			)
-			local text = ("%s%s%s%s"):format(prefix, name, string.rep(" ", pad), count)
+			local pad = math.max(1, width - prefix_w - vim.fn.strdisplaywidth(name) - right_w - 1)
+			local text = ("%s%s%s%s"):format(prefix, name, string.rep(" ", pad), right_text)
 
 			local lnum = put(text, { kind = "file", file = file })
 			mark(lnum, 0, #guide, "DravenPanelGuide")
@@ -265,11 +346,11 @@ function Panel:render(session, active_path)
 
 			local name_col = #prefix
 			mark(lnum, name_col, #name, file.ignored and "DravenPanelIgnored" or "DravenPanelFile")
-			local count_col = name_col + #name + pad
-			if #flag > 0 then
-				mark(lnum, count_col, #flag, "DravenFindingBlocking")
+			local col = name_col + #name + pad
+			for _, seg in ipairs(right) do
+				mark(lnum, col, #seg.text, seg.group)
+				col = col + #seg.text
 			end
-			mark(lnum, count_col + #flag, #count - #flag, "DravenPanelCount")
 
 			if active_path and file.path == active_path then
 				marks[#marks + 1] = { lnum = lnum, line_hl = "DravenPanelActive" }

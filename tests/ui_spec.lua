@@ -568,6 +568,38 @@ describe("panel", function()
 		end
 	end)
 
+	it("shows how large each file's change is", function()
+		config.setup({ ui = { panel = { diffstat = "bar" } } })
+		panel:render(session, nil)
+		local row = lines()[panel:line_of("db/query.go")]
+		assert.is_truthy(row:find("■", 1, true), ("no size bar: %q"):format(row))
+
+		config.setup({})
+		panel:render(session, nil)
+		local file = require("draven.core.changeset").file(session.changeset, "db/query.go")
+		row = lines()[panel:line_of("db/query.go")]
+		if file.added > 0 then
+			assert.is_truthy(row:find("+" .. file.added, 1, true), row)
+		end
+		if file.removed > 0 then
+			assert.is_truthy(row:find("-" .. file.removed, 1, true), row)
+		end
+
+		config.setup({ ui = { panel = { diffstat = false } } })
+		panel:render(session, nil)
+		row = lines()[panel:line_of("db/query.go")]
+		assert.is_falsy(row:find("■", 1, true))
+	end)
+
+	it("keeps the counts within width too", function()
+		config.setup({ ui = { panel = { width = 30, diffstat = "count" } } })
+		panel:render(session, nil)
+
+		for _, line in ipairs(lines()) do
+			assert.is_true(vim.fn.strdisplaywidth(line) <= 30, ("too wide: %q"):format(line))
+		end
+	end)
+
 	it("is a scratch buffer with its own filetype", function()
 		assert.equals("nofile", vim.bo[panel.bufnr].buftype)
 		assert.equals("draven-panel", vim.bo[panel.bufnr].filetype)
